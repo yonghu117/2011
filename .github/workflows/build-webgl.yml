@@ -27,6 +27,24 @@ jobs:
           restore-keys: |
             Library-${{ runner.os }}-webgl-
 
+      - name: Check Unity secrets
+        env:
+          E: ${{ secrets.UNITY_EMAIL }}
+          P: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [ -z "$E" ]; then
+            echo "❌ UNITY_EMAIL 未读到 —— 请确认仓库 Secrets 里名字是 UNITY_EMAIL（全大写，一字不差）"
+            exit 1
+          else
+            echo "✅ UNITY_EMAIL 已读到（长度 ${#E}）"
+          fi
+          if [ -z "$P" ]; then
+            echo "❌ UNITY_PASSWORD 未读到 —— 请确认仓库 Secrets 里名字是 UNITY_PASSWORD（全大写）"
+            exit 1
+          else
+            echo "✅ UNITY_PASSWORD 已读到（长度 ${#P}）"
+          fi
+
       - name: Build WebGL (Builda template)
         uses: game-ci/unity-builder@v4
         env:
