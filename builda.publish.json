@@ -1,0 +1,52 @@
+{
+  "title": "2011 木星事件：黑匣子",
+  "tagline": "5 人联机第一人称恐怖逃生：黑匣子录音、选职业、登船升空，在木星空间站躲避 Key 并撤离。",
+  "desc": "复刻都市传说「2011 木星事件」的 5 人合作恐怖射击游戏。开局收听黑匣子录音（可全员投票跳过），选择突击兵/医疗兵/工程兵/侦察兵/队长，从地球发射场升空进入木星空间站，完成换磁带、换气瓶、重启反应堆、对口令、抽保险丝等任务；断电修电后拿起武器，抵御成群出现的黄铜人脸钥匙「Key」，最后 1 人解 20 道小游戏、其余 4 人掩护，登船撤离。队长的标记技能可让全队透视看到目标 Key 的红色描边。",
+  "category": "shoot",
+  "engine": "unity",
+  "tags": ["shoot", "cooperation", "horror", "unity", "fps"],
+  "orientation": "landscape",
+  "minChromeMajor": 81,
+  "minIOSMajor": 15,
+  "languages": ["zh", "en"],
+  "coverKind": "palette",
+  "coverPalette": "ember",
+  "buildPrefix": "",
+  "buildEntry": "index.html",
+  "buildSize": 0,
+  "bundleUrl": "",
+  "bundleMd5": "",
+  "bundleVersion": "",
+  "bundleEntry": "index.html",
+  "bundleSize": 0,
+  "assetsVersion": "",
+  "assetsBaseUrl": "",
+  "assetsManifestUrl": "",
+  "sdkVersion": "",
+  "rankBoards": [
+    {
+      "rankId": "evacuations",
+      "displayName": "撤离次数",
+      "sortType": "desc",
+      "cycleType": "forever",
+      "minScore": 0,
+      "maxScore": 9999999999
+    },
+    {
+      "rankId": "nightmare_clears",
+      "displayName": "噩梦通关",
+      "sortType": "desc",
+      "cycleType": "forever",
+      "minScore": 0,
+      "maxScore": 9999999999
+    },
+    {
+      "rankId": "key_kills",
+      "displayName": "Key 击杀数",
+      "sortType": "desc",
+      "cycleType": "forever",
+      "minScore": 0,
+      "maxScore": 9999999999
+    }
+  ]
+}

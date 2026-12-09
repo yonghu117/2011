@@ -1,0 +1,74 @@
+package builda:managed-queue@1.0.0;
+
+interface managed-queue-api {
+  /// A namespace is a queue key. A room may register at most 32 unique namespaces;
+  /// identifiers are 1..=128 UTF-8 bytes and must not contain NUL.
+  /// compat-version must be greater than zero. Registrations are a full snapshot;
+  /// an empty snapshot succeeds when the capability is disabled. A non-empty
+  /// snapshot requires only local managed-queue capability availability; this sync
+  /// does not query remote namespace authorization or complete remote Ensure.
+  record registration {
+    namespace: string,
+    handler-id: string,
+    compat-version: u32,
+  }
+
+  enum sync-error {
+    capability-unavailable,
+    /// The namespace is already bound by another Room to a different handler
+    /// or compatibility version. The complete snapshot is rejected atomically.
+    definition-conflict,
+    too-many-registrations,
+    invalid-namespace,
+    invalid-handler-id,
+    invalid-compat-version,
+    duplicate-registration,
+  }
+
+  /// Replaces the complete registration snapshot. Registration does not enable a queue.
+  /// A successful local sync does not guarantee remote namespace authorization or
+  /// Ensure. Remote authorization/Ensure may later reject the candidate; it must not
+  /// overwrite an existing definition or let that candidate consume its messages.
+  managed-queue-sync-registrations: func(registrations: list<registration>) -> result<_, sync-error>;
+
+  record dispatch-handle { id: u64 }
+  record dispatched-message {
+    handle: dispatch-handle,
+    namespace: string,
+    message-id: string,
+    payload-json: list<u8>,
+    visible-until-millis: s64,
+  }
+  record claim-batch { messages: list<dispatched-message> }
+  /// limit 0 returns an empty batch. Implementations cap
+  /// non-zero limits at 16. Room SDKs share a maximum of 32 in-flight dispatches
+  /// with the existing managed task budget. Delivery is at least once; message-id
+  /// remains stable for application idempotency. Messages without an active Room
+  /// are not guaranteed to be consumed.
+  managed-queue-claim: func(limit: u32) -> claim-batch;
+
+  /// The Room SDK only reports after the entire async handler finishes. Malformed
+  /// UTF-8/JSON and non-object JSON payloads are reported as failed("invalid_payload")
+  /// without invoking the handler. Other failure codes match [a-z][a-z0-9_]{0,63};
+  /// invalid guest codes are normalized to "handler_failed".
+  variant handler-report {
+    success,
+    failed(string),
+  }
+  enum complete-error {
+    handle-unknown,
+    handle-expired,
+    already-completed,
+    capability-unavailable,
+  }
+  /// This is synchronous local report acceptance only; remote acknowledgement
+  /// and any receipt remain Host-internal. Failure does not acknowledge or extend
+  /// visibility. Handles are local to the current Room generation.
+  managed-queue-complete: func(handle: dispatch-handle, report: handler-report) -> result<_, complete-error>;
+  /// Releases a claimed dispatch whose handler was not started.
+  managed-queue-release-dispatch: func(handle: dispatch-handle);
+}
+
+world managed-queue {
+  import managed-queue-api;
+}

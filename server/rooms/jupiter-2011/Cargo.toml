@@ -1,0 +1,24 @@
+[package]
+name = "jupiter-2011-room"
+edition = "2024"
+version = "0.1.0"
+description = "Builda Online authoritative Room for Jupiter Incident 2011: Black Box"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[workspace]
+
+[features]
+local-mock = ["dep:cysj-room-mock"]
+
+[dependencies]
+cysj-room-sdk = { path = "../../rust" }
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.149"
+cysj-room-mock = { path = "../../mock/rust", optional = true }
+
+[[bin]]
+name = "local"
+path = "src/bin/local.rs"
+required-features = ["local-mock"]

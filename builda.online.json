@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 3,
+  "onlineCompatibilityRevision": 1,
+  "roomTransfer": {
+    "snapshotSchemaVersion": 1,
+    "authoritativeState": [
+      "state.phase",
+      "state.host_id",
+      "state.difficulty",
+      "state.players",
+      "state.keys",
+      "state.tasks",
+      "state.escape_progress",
+      "state.escape_answers",
+      "state.countdown_ms",
+      "state.blackbox_remaining_ms",
+      "state.skip_votes",
+      "state.guard_remaining_ms",
+      "state.settlement",
+      "state.close_countdown_ms",
+      "state.started_at_ms"
+    ],
+    "failureRecovery": "latest-checkpoint",
+    "pauseBudgetMillis": 1000
+  },
+  "source": "server/rooms/jupiter-2011",
+  "manifestPath": "Cargo.toml",
+  "package": "jupiter-2011-room",
+  "roomRoute": "authoritative",
+  "roomType": "authoritative",
+  "version": "v2",
+  "tickRate": 20,
+  "matchKeys": {
+    "jupiter-2011": {
+      "mode": "pool",
+      "teamCount": 1,
+      "teamSize": 5,
+      "publicMatchmaking": true,
+      "confirmTimeoutSeconds": 30,
+      "botPolicy": {
+        "enabled": true,
+        "defaultFillAfterSeconds": 60,
+        "minimumFillAfterSeconds": 15,
+        "maximumFillAfterSeconds": 120,
+        "minimumHumanPlayers": 1,
+        "maximumBotRatio": 0.8
+      }
+    }
+  },
+  "roomParameters": {}
+}

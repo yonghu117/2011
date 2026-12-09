@@ -1,0 +1,35 @@
+# Unity generated
+/Library/
+/Temp/
+/Obj/
+/Build/
+/Builds/
+/builds/
+/Logs/
+/UserSettings/
+/MemoryCaptures/
+/Recordings/
+
+# Unity meta is committed (needed for a project); only ignore caches
+*.csproj
+*.sln
+*.user
+*.pidb
+*.booproj
+*.svd
+*.apk
+*.aab
+*.unitypackage
+sysinfo.txt
+crashlytics-build.properties
+
+# Builda toolchain local state
+/.builda-agent/
+/.builda-online/
+/.agents/
+/.claude/
+
+# IDE
+.idea/
+.vs/
+.vscode/

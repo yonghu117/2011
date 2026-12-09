@@ -1,0 +1,201 @@
+package cysj:room@0.11.0;
+
+interface types {
+  enum channel {
+    control-reliable,
+    game-reliable,
+    state-unreliable,
+  }
+
+  enum entry-kind {
+    matchmaking,
+    lobby,
+    direct,
+    private,
+    tournament,
+  }
+
+  enum occupant-kind {
+    human,
+    bot,
+  }
+
+  enum match-mode {
+    room,
+    pool,
+    rank-pool,
+  }
+
+  record roster-seat {
+    seat-id: string,
+    team-id: string,
+    occupant-kind: occupant-kind,
+    user-id: option<string>,
+    bot-id: option<string>,
+  }
+
+  record room-context {
+    room-id: string,
+    room-name: string,
+    tick-rate: u16,
+    max-players: u16,
+    schema-version: u16,
+    entry-kind: entry-kind,
+    game-id: string,
+    server-release-id: string,
+    activity-id: string,
+    activity-revision: u64,
+    match-id: string,
+    lobby-id: option<string>,
+    lobby-version: option<u64>,
+    match-key: string,
+    match-mode: match-mode,
+    room-route: string,
+    room-type: string,
+    artifact-id: string,
+    roster: list<roster-seat>,
+    launch-context-json: string,
+  }
+
+  record client-join {
+    client-id: string,
+    user-id: string,
+    role-id: string,
+    seat-id: string,
+    presence-epoch: u64,
+  }
+
+  record client-disconnect {
+    client-id: string,
+    user-id: string,
+    role-id: string,
+    seat-id: string,
+    presence-epoch: u64,
+    reason: string,
+    reconnect-deadline-at-millis: s64,
+  }
+
+  record client-reconnect {
+    client-id: string,
+    user-id: string,
+    role-id: string,
+    seat-id: string,
+    presence-epoch: u64,
+  }
+
+  record client-leave {
+    client-id: string,
+    user-id: string,
+    role-id: string,
+    seat-id: string,
+    presence-epoch: u64,
+    reason: string,
+  }
+
+  record client-message {
+    client-id: string,
+    user-id: string,
+    role-id: string,
+    seat-id: string,
+    presence-epoch: u64,
+    channel: channel,
+    message-type: string,
+    payload: list<u8>,
+    sequence: u64,
+  }
+
+  enum checkpoint-reason {
+    transfer,
+    periodic,
+  }
+
+  enum activation-reason {
+    transfer,
+    recovery,
+  }
+
+  enum dispose-reason {
+    completed,
+    migrated,
+    shutdown,
+    runtime-error,
+  }
+
+  record room-snapshot {
+    schema-version: u32,
+    data: list<u8>,
+  }
+}
+
+interface host {
+  use types.{channel};
+
+  log: func(level: string, message: string);
+  broadcast: func(channel: channel, message-type: string, payload: list<u8>);
+  send: func(channel: channel, client-id: string, message-type: string, payload: list<u8>);
+  set-state: func(payload: list<u8>);
+  patch-state: func(payload: list<u8>);
+  lock-room: func();
+  release-room: func();
+  close-room: func(reason: string);
+  random-u64: func() -> u64;
+  unix-time-millis: func() -> s64;
+}
+
+// Added as a separate interface so the existing host/guest signatures stay unchanged.
+interface user-messaging {
+  use types.{channel};
+  send-to-user: func(channel: channel, user-id: string, message-type: string, payload: list<u8>);
+}
+
+interface guest {
+  use types.{room-context, client-join, client-disconnect, client-reconnect, client-leave, client-message, room-snapshot, checkpoint-reason, activation-reason, dispose-reason};
+
+  on-create: func(context: room-context);
+  on-join: func(event: client-join);
+  on-disconnect: func(event: client-disconnect);
+  on-reconnect: func(event: client-reconnect);
+  on-leave: func(event: client-leave);
+  on-message: func(message: client-message);
+  on-tick: func(delta-ms: u32);
+  on-checkpoint: func(reason: checkpoint-reason) -> result<room-snapshot, string>;
+  on-restore: func(context: room-context, snapshot: room-snapshot, reason: activation-reason) -> result<_, string>;
+  on-activated: func(reason: activation-reason);
+  on-dispose: func(reason: dispose-reason);
+}
+
+// 独立新增 import，不改变既有 host、types 或 guest 的函数签名。
+interface room-switch {
+  start: func(request-json: string) -> result<string, string>;
+  poll: func(switch-id: string) -> result<string, string>;
+}
+
+world room {
+  import host;
+  import user-messaging;
+  import builda:cloud/cloud-state-api@1.0.0;
+  import builda:player-data/player-data-api@1.0.0;
+  import builda:cloud/cloud-state-bits-api@1.0.0;
+  import builda:cloud/cloud-tx-api@1.0.0;
+  import builda:cloud/order-delivery-api@1.0.0;
+  import builda:game-data/game-data-api@2.0.0;
+  import builda:game-data/bounded-index-api@2.0.0;
+  import builda:game-config/game-config-api@1.0.0;
+  import builda:game-lifecycle/game-lifecycle-api@1.0.0;
+  import builda:async-runtime/async-runtime-api@1.0.0;
+  import builda:managed-queue/managed-queue-api@1.0.0;
+  export guest;
+}
+
+/// Event-driven artifacts retain every legacy Room interface.
+world room-async {
+  include room;
+  import builda:async-runtime/async-waker@1.0.0;
+  export builda:async-runtime/async-driver@1.0.0;
+}
+
+/// 切房能力扩展世界，既有 room 和 room-async 世界保持原样。
+world room-switch-runtime {
+  include room-async;
+  import room-switch;
+}

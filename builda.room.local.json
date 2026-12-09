@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "room": {
+    "room_id": "local-room-jupiter",
+    "room_name": "local-room-jupiter",
+    "game_id": "local-game",
+    "tick_rate": 20,
+    "max_players": 5,
+    "match_key": "jupiter-2011",
+    "room_origin": "public_match",
+    "match_mode": "pool",
+    "room_type": "default"
+  },
+  "actors": [
+    { "player_id": "player-a", "seat_id": "seat-a", "team_id": "0" },
+    { "player_id": "player-b", "seat_id": "seat-b", "team_id": "0" }
+  ],
+  "bots": [],
+  "launch_context": { "map": "station" },
+  "mock_economy": { "orders": [] }
+}

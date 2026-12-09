@@ -1,0 +1,29 @@
+package builda:game-config@1.0.0;
+
+/// Dynamic config tables. Read-only: the Host binds the game identity and owns
+/// every cache and network call. `pending` means the first read started loading
+/// the table; call again on a later tick.
+interface game-config-api {
+  /// A table's content and the sha256 that identifies it.
+  record config-table {
+    hash: string,
+    content: string,
+  }
+
+  variant config-read-result {
+    ready(config-table),
+    /// The table still has `known-hash`; the content is not sent again.
+    unchanged,
+    pending,
+    not-found,
+    unavailable,
+  }
+
+  /// `known-hash` is the hash the caller already holds, so an unchanged
+  /// table costs no copy.
+  config-read: func(table: string, known-hash: option<string>) -> config-read-result;
+}
+
+world game-config {
+  import game-config-api;
+}

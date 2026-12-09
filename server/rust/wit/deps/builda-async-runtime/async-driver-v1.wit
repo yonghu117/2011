@@ -1,0 +1,12 @@
+package builda:async-runtime@1.0.0;
+
+/// Schedules the current generation without entering Guest recursively.
+interface async-waker {
+  request-drive: func();
+}
+
+/// Synchronous safe-point driver; never invokes gameplay tick or legacy callbacks.
+interface async-driver {
+  /// True only while local runnable work remains, never for network-pending work.
+  drive: func() -> bool;
+}

@@ -1,0 +1,30 @@
+{
+  "name": "com.cysj.online",
+  "version": "0.27.2",
+  "displayName": "Builda Online",
+  "description": "Builda Online Match and authoritative Room client SDK",
+  "unity": "2021.3",
+  "keywords": [
+    "builda",
+    "online",
+    "matchmaking",
+    "webrtc"
+  ],
+  "dependencies": {
+    "com.unity.modules.unitywebrequest": "1.0.0",
+    "com.unity.nuget.newtonsoft-json": "3.0.2",
+    "com.unity.webrtc": "3.0.0-pre.6"
+  },
+  "samples": [
+    {
+      "displayName": "Minimal Match Flow",
+      "description": "Minimal flow for authentication, matchmaking, confirmation, and joining a Room",
+      "path": "Samples~/MinimalMatch"
+    },
+    {
+      "displayName": "Common Online Recipes",
+      "description": "Pool, Room, private Room, Party, cancel races, three channels, and exit flows",
+      "path": "Samples~/CommonRecipes"
+    }
+  ]
+}

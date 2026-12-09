@@ -1,0 +1,128 @@
+package builda:game-data@2.0.0;
+
+/// Bounded sorted index writes. A separate interface of the same package: `game-data-api`
+/// stays byte-for-byte unchanged, so Rooms built against it keep linking.
+///
+/// Handles share the `game-data-api` handle table. Release, resume and release-recovery
+/// keep using `game-data-release`, `game-data-resume` and `game-data-release-recovery`;
+/// a handle started or resumed for an index operation is polled with `index-poll`.
+/// Reads and member removal stay on the `game-data-api` sorted operations.
+interface bounded-index-api {
+  use game-data-api.{operation-handle, recovery-handle, recovery-failure, game-data-error-code, start-error};
+
+  /// Which end is kept when the index is full.
+  enum index-keep {
+    highest,
+    lowest,
+  }
+
+  /// Calendar period in the fixed UTC+8 zone. A new period starts from an empty index.
+  enum index-period {
+    forever,
+    day,
+    week,
+    month,
+  }
+
+  enum index-write-mode {
+    /// Always store the given score.
+    replace,
+    /// Store the score only when it is strictly better for the kept end.
+    best,
+  }
+
+  record index-policy {
+    keep: index-keep,
+    /// Inclusive range 1..max-entries-limit.
+    max-entries: u32,
+    period: index-period,
+  }
+
+  record index-put {
+    ns: string,
+    member-id: string,
+    /// Canonical decimal in ±(2^53-1).
+    score: string,
+    /// Absent: Host allocates `m1.<unix-ms>.<32 lowercase hex>`.
+    mutation-id: option<string>,
+    policy: index-policy,
+    mode: index-write-mode,
+  }
+
+  record index-clear {
+    ns: string,
+    mutation-id: option<string>,
+  }
+
+  variant index-operation {
+    put(index-put),
+    clear(index-clear),
+    limits,
+  }
+
+  record index-put-result {
+    /// The stored score of this member changed.
+    changed: bool,
+    replayed: bool,
+    /// The member is in the index after this write.
+    retained: bool,
+    /// Canonical decimal stored score; `0` when not retained.
+    score: string,
+    /// 1-based rank counted from the kept end; 0 when not retained.
+    rank: u64,
+    count: u64,
+    max-entries: u32,
+    /// Members removed from the other end by this write.
+    trimmed: u32,
+    period-reset: bool,
+    /// Member ids this write pushed out of the other end, worst first, at most 100.
+    /// `trimmed` is the full count; members dropped by a period reset are not listed.
+    evicted: list<string>,
+    /// Canonical decimal score of the worst member still kept after this write
+    /// (for a timestamp list, the oldest entry still listed); absent when empty.
+    cutoff: option<string>,
+  }
+
+  record index-clear-result {
+    removed: u64,
+    replayed: bool,
+  }
+
+  record index-limits {
+    max-entries-limit: u32,
+  }
+
+  variant index-result {
+    put(index-put-result),
+    clear(index-clear-result),
+    limits(index-limits),
+  }
+
+  record index-error {
+    code: game-data-error-code,
+    request-id: string,
+    reason: option<string>,
+    mutation-id: option<string>,
+    retry-after-ms: option<u32>,
+    recovery: option<recovery-handle>,
+    recovery-error: option<recovery-failure>,
+  }
+
+  variant index-poll-result {
+    pending,
+    completed(index-result),
+    failed(index-error),
+    expired,
+  }
+
+  /// Start one index call. timeout-ms is the whole Host deadline, range 1..30000.
+  /// Writes reserve recovery before the first byte.
+  index-start: func(request: index-operation, timeout-ms: u32) -> result<operation-handle, start-error>;
+
+  /// Does not send a network attempt and does not extend the deadline.
+  index-poll: func(handle: operation-handle) -> index-poll-result;
+}
+
+world bounded-index {
+  import bounded-index-api;
+}

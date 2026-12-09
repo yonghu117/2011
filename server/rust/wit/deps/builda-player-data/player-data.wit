@@ -1,0 +1,74 @@
+package builda:player-data@1.0.0;
+
+/// Authoritative same-game target data. All handles are Host-owned, bounded,
+/// source-local and bound to the creating Room generation; no credentials cross ABI.
+interface player-data-api {
+  use builda:cloud/cloud-state-bits-api@1.0.0.{cloud-value-bits-v1};
+
+  record target-handle { id: u64 }
+  record operation-handle { id: u64 }
+  record recovery-handle { id: u64 }
+  enum error-code {
+    invalid-argument, closed, capacity-exceeded, busy, writer-blocked,
+    unavailable, unauthorized, deadline-exceeded, outcome-unknown,
+    protocol-error, value-too-large, version-conflict, rejected, expired,
+    unsupported-capability, callback-failed, retry-exhausted,
+  }
+  record failure {
+    code: error-code,
+    request-id: string,
+    recovery: option<recovery-handle>,
+    recovery-error: option<error-code>,
+  }
+  record read-result {
+    /// None means missing; tombstones retain value-revision, absent entries use 0.
+    value: option<cloud-value-bits-v1>,
+    value-revision: u64,
+    schema-id: string,
+    schema-version: u32,
+  }
+  record transform-read {
+    /// Matches the Read owned by this operation; never a Guest-supplied CAS revision.
+    read-generation: u64,
+    current: read-result,
+  }
+  record set-value {
+    value: cloud-value-bits-v1,
+    schema-id: string,
+    schema-version: u32,
+  }
+  variant decision { set(set-value), delete, keep, callback-abort }
+  enum write-status { applied, unchanged }
+  record write-result { status: write-status, value-revision: u64 }
+  record pending-write { request-id: string, recovery: option<recovery-handle> }
+  variant close-result { closed, pending(list<pending-write>) }
+  variant poll-result {
+    pending,
+    read(read-result),
+    needs-transform(transform-read),
+    written(write-result),
+    closed(close-result),
+    failed(failure),
+  }
+  enum operation-kind { read, update }
+
+  /// Local admission only, no member registration, online check or existence claim.
+  player-data-open: func(role-id: string) -> result<target-handle, error-code>;
+  /// One update owns one total deadline and write-batch budget across conflict rounds.
+  /// No implicit ordinary flush. Known conflict alone permits a fresh transform.
+  player-data-start: func(target: target-handle, key: string, kind: operation-kind, timeout-ms: u32) -> result<operation-handle, error-code>;
+  player-data-poll: func(operation: operation-handle) -> poll-result;
+  /// Consumes only the matching Host Read; stale/duplicate proposals cannot write.
+  player-data-propose: func(operation: operation-handle, read-generation: u64, proposal: decision) -> result<_, error-code>;
+  /// Closes admission synchronously, before returning the operation handle.
+  /// Failure to allocate a wait operation must not reopen the target.
+  player-data-close-start: func(target: target-handle, timeout-ms: u32) -> result<operation-handle, error-code>;
+  /// Attaches to the original sender, never repeats the author callback.
+  player-data-resume: func(recovery: recovery-handle, timeout-ms: u32) -> result<operation-handle, failure>;
+  /// Release cancels unsent work; sent requests retain exact replay responsibility.
+  player-data-release-operation: func(operation: operation-handle);
+  player-data-release-target: func(target: target-handle);
+  player-data-release-recovery: func(recovery: recovery-handle);
+}
+
+world player-data { import player-data-api; }

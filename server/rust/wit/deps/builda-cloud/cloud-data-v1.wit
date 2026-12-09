@@ -1,0 +1,419 @@
+package builda:cloud@1.0.0;
+
+interface types {
+  enum cloud-operation {
+    set,
+    increment,
+    delete,
+  }
+
+  record inline-bytes-v1 {
+    /// Decompressed logical bytes. Transport/storage encoding is Host-only.
+    data: list<u8>,
+  }
+
+  variant cloud-value-v1 {
+    bool-value(bool),
+    int64-value(s64),
+    float64-value(f64),
+    string-value(string),
+    bytes-inline(inline-bytes-v1),
+    object-cbor(list<u8>),
+  }
+
+  record cloud-write-request-v1 {
+    role-id: string,
+    key: string,
+    operation: cloud-operation,
+    value: option<cloud-value-v1>,
+    delta: option<s64>,
+    schema-id: string,
+    schema-version: u32,
+  }
+
+  enum buffer-disposition-v1 {
+    buffered,
+    buffered-after-transaction,
+  }
+
+  record buffered-receipt-v1 {
+    local-sequence: u64,
+    mutation-id: string,
+    disposition: buffer-disposition-v1,
+  }
+
+  enum enqueue-error-v1 {
+    buffer-full,
+    not-ready,
+    schema-error,
+    value-too-large,
+    role-forbidden,
+    capability-unavailable,
+  }
+
+  record flush-handle-v1 {
+    id: u64,
+  }
+
+  record snapshot-handle-v1 {
+    id: u64,
+  }
+
+  record schema-handle-v1 {
+    id: u64,
+  }
+
+  enum start-error-v1 {
+    not-ready,
+    too-many-handles,
+    invalid-deadline,
+    capability-unavailable,
+  }
+
+  enum mutation-terminal-v1 {
+    applied,
+    version-conflict,
+    superseded,
+    rejected,
+    expired,
+    transaction-busy,
+  }
+
+  record flush-item-v1 {
+    mutation-id: string,
+    status: mutation-terminal-v1,
+    applied-game-vars-revision: option<u64>,
+    applied-value-revision: option<u64>,
+    transaction-id: option<string>,
+  }
+
+  record flush-receipt-v1 {
+    max-local-sequence: u64,
+    items: list<flush-item-v1>,
+  }
+
+  enum flush-error-v1 {
+    deadline-exceeded,
+    unavailable,
+    version-conflict,
+    superseded,
+    transaction-busy,
+    rejected,
+    expired,
+    schema-error,
+    value-too-large,
+    rate-limited,
+  }
+
+  record flush-failure-v1 {
+    reason: flush-error-v1,
+    items: list<flush-item-v1>,
+  }
+
+  enum snapshot-entry-state-v1 {
+    live,
+    tombstone,
+  }
+
+  record snapshot-entry-v1 {
+    key: string,
+    state: snapshot-entry-state-v1,
+    value-revision: u64,
+    schema-id: string,
+    schema-version: u32,
+    value: option<cloud-value-v1>,
+  }
+
+  record snapshot-v1 {
+    game-vars-revision: u64,
+    entries: list<snapshot-entry-v1>,
+  }
+
+  enum snapshot-error-v1 {
+    not-found,
+    unavailable,
+    schema-error,
+  }
+
+  record schema-v1 {
+    schema-id: string,
+    schema-version: u32,
+    descriptor-cbor: list<u8>,
+  }
+
+  enum schema-error-v1 {
+    not-found,
+    unavailable,
+    invalid-schema,
+  }
+
+  variant current-read-v1 {
+    found(snapshot-entry-v1),
+    not-found,
+  }
+
+  enum current-read-error-v1 {
+    not-ready,
+    role-forbidden,
+    capability-unavailable,
+  }
+
+  variant flush-poll-result-v1 {
+    pending,
+    applied(flush-receipt-v1),
+    failed(flush-failure-v1),
+    expired,
+  }
+
+  variant snapshot-poll-result-v1 {
+    pending,
+    ready(snapshot-v1),
+    failed(snapshot-error-v1),
+    expired,
+  }
+
+  variant schema-poll-result-v1 {
+    pending,
+    ready(schema-v1),
+    failed(schema-error-v1),
+    expired,
+  }
+
+  record transaction-options-v1 {
+    offer-id: string,
+  }
+
+  record tx-context-handle-v1 {
+    id: u64,
+  }
+
+  record tx-operation-handle-v1 {
+    id: u64,
+  }
+
+  record staged-receipt-v1 {
+    action-index: u32,
+  }
+
+  enum tx-begin-error-v1 {
+    transaction-busy,
+    duplicate-mismatch,
+    invalid-transaction-type,
+    unsupported,
+    capability-unavailable,
+  }
+
+  enum tx-stage-error-v1 {
+    no-active-transaction,
+    handle-expired,
+    not-whitelisted,
+    schema-error,
+    value-too-large,
+    role-forbidden,
+    buffer-full,
+  }
+
+  enum tx-commit-error-v1 {
+    no-active-transaction,
+    handle-expired,
+    envelope-mismatch,
+    idempotency-mismatch,
+    insufficient-balance,
+    price-mismatch,
+    version-conflict,
+    unavailable,
+  }
+
+  enum transaction-status-v1 {
+    accepted,
+    applied,
+    retrying,
+    compensation-required,
+    refund-completed,
+    needs-manual-review,
+    aborted,
+    unknown,
+  }
+
+  enum fulfillment-state-v1 {
+    unknown,
+    licensed-to-grant,
+    granted,
+    consumed,
+    revoked,
+  }
+
+  record transaction-status-record-v1 {
+    transaction-id: string,
+    status: transaction-status-v1,
+    order-id: option<string>,
+    payment-order-id: option<string>,
+    wallet-ledger-id: option<string>,
+    applied-game-vars-revision: option<u64>,
+    grant-id: option<string>,
+    /// Exactly 32 raw SHA-256 bytes; never hex/base64 text at this boundary.
+    grant-payload-hash: option<list<u8>>,
+    fulfillment-state: option<fulfillment-state-v1>,
+    compensation-id: option<string>,
+    failure-class: option<string>,
+  }
+
+  enum tx-operation-error-v1 {
+    deadline-exceeded,
+    unavailable,
+    rejected,
+    capability-unavailable,
+  }
+
+  variant transaction-poll-result-v1 {
+    pending,
+    ready(transaction-status-record-v1),
+    failed(tx-operation-error-v1),
+    expired,
+  }
+
+  record order-delivery-handle-v1 {
+    id: u64,
+  }
+
+  record verified-order-v1 {
+    order-id: string,
+    pay-id: string,
+  }
+
+  enum order-delivery-error-v1 {
+    invalid-order-id,
+    no-authenticated-player,
+    deadline-exceeded,
+    unavailable,
+    buffer-full,
+    capability-unavailable,
+  }
+
+  variant order-delivery-poll-result-v1 {
+    pending,
+    /// The ext-pay order is deliverable and has no independent delivery mark.
+    /// This is a read-only check, not a cross-Room reservation.
+    allowed(verified-order-v1),
+    rejected,
+    completed,
+    unavailable,
+    manual-review,
+    failed(order-delivery-error-v1),
+    expired,
+  }
+}
+
+interface cloud-state-api {
+  use types.{
+    buffered-receipt-v1,
+    cloud-write-request-v1,
+    current-read-error-v1,
+    current-read-v1,
+    enqueue-error-v1,
+    flush-handle-v1,
+    flush-poll-result-v1,
+    schema-handle-v1,
+    schema-poll-result-v1,
+    snapshot-handle-v1,
+    snapshot-poll-result-v1,
+    start-error-v1,
+  };
+
+  cloud-enqueue-state: func(request: cloud-write-request-v1) -> result<buffered-receipt-v1, enqueue-error-v1>;
+
+  cloud-read-current: func(role-id: string, key: string) -> result<current-read-v1, current-read-error-v1>;
+  cloud-read-many-current: func(role-id: string, keys: list<string>) -> result<list<current-read-v1>, current-read-error-v1>;
+
+  cloud-flush-barrier: func(deadline-ms: u32) -> result<flush-handle-v1, start-error-v1>;
+  cloud-poll-flush: func(handle: flush-handle-v1) -> flush-poll-result-v1;
+
+  schema-get: func(schema-id: string) -> result<schema-handle-v1, start-error-v1>;
+  schema-poll: func(handle: schema-handle-v1) -> schema-poll-result-v1;
+
+  cloud-get-snapshot: func(role-id: string) -> result<snapshot-handle-v1, start-error-v1>;
+  cloud-poll-snapshot: func(handle: snapshot-handle-v1) -> snapshot-poll-result-v1;
+}
+
+/// Bit-pattern write channel for guest toolchains that cannot lower negative
+/// s64 values (ComponentizeJS traps on them). Semantics are identical to
+/// cloud-state-api.cloud-enqueue-state; only the 64-bit numbers are carried as
+/// unsigned bit patterns so every lowered integer is non-negative.
+interface cloud-state-bits-api {
+  use types.{buffered-receipt-v1, cloud-operation, enqueue-error-v1, inline-bytes-v1};
+
+  variant cloud-value-bits-v1 {
+    bool-value(bool),
+    /// Two's-complement bits of the int64 value.
+    int64-bits(u64),
+    /// IEEE-754 binary64 bits of the float64 value.
+    float64-bits(u64),
+    string-value(string),
+    bytes-inline(inline-bytes-v1),
+    object-cbor(list<u8>),
+  }
+
+  record cloud-write-request-bits-v1 {
+    role-id: string,
+    key: string,
+    operation: cloud-operation,
+    value: option<cloud-value-bits-v1>,
+    /// Two's-complement bits of the int64 increment delta.
+    delta-bits: option<u64>,
+    schema-id: string,
+    schema-version: u32,
+  }
+
+  cloud-enqueue-state-bits: func(request: cloud-write-request-bits-v1) -> result<buffered-receipt-v1, enqueue-error-v1>;
+}
+
+interface cloud-tx-api {
+  use types.{
+    cloud-value-v1,
+    staged-receipt-v1,
+    transaction-options-v1,
+    transaction-poll-result-v1,
+    tx-begin-error-v1,
+    tx-commit-error-v1,
+    tx-context-handle-v1,
+    tx-operation-error-v1,
+    tx-operation-handle-v1,
+    tx-stage-error-v1,
+  };
+
+  transaction-begin: func(transaction-id: string, transaction-type: string, options: transaction-options-v1) -> result<tx-context-handle-v1, tx-begin-error-v1>;
+  wallet-debit: func(tx: tx-context-handle-v1, expected-amount: string, reason: string, order-id: string) -> result<staged-receipt-v1, tx-stage-error-v1>;
+  cloud-set: func(tx: tx-context-handle-v1, role-id: string, key: string, value: cloud-value-v1, schema-id: string, schema-version: u32) -> result<staged-receipt-v1, tx-stage-error-v1>;
+  cloud-increment: func(tx: tx-context-handle-v1, role-id: string, key: string, delta: s64, schema-id: string, schema-version: u32) -> result<staged-receipt-v1, tx-stage-error-v1>;
+  cloud-delete: func(tx: tx-context-handle-v1, role-id: string, key: string, schema-id: string, schema-version: u32) -> result<staged-receipt-v1, tx-stage-error-v1>;
+  transaction-commit: func(tx: tx-context-handle-v1, deadline-ms: u32) -> result<tx-operation-handle-v1, tx-commit-error-v1>;
+  transaction-query: func(transaction-id: string, deadline-ms: u32) -> result<tx-operation-handle-v1, tx-operation-error-v1>;
+  /// grant-payload-hash must contain exactly 32 raw SHA-256 bytes.
+  fulfillment-ack: func(transaction-id: string, grant-id: string, grant-payload-hash: list<u8>, deadline-ms: u32) -> result<tx-operation-handle-v1, tx-operation-error-v1>;
+  transaction-poll: func(handle: tx-operation-handle-v1) -> transaction-poll-result-v1;
+}
+
+interface order-delivery-api {
+  use types.{order-delivery-error-v1, order-delivery-handle-v1, order-delivery-poll-result-v1};
+
+  /// The Host binds game-id and role-id from the active authenticated
+  /// on-message invocation; the guest supplies only the opaque ext-pay order.
+  do-order-start: func(order-id: string, deadline-ms: u32) -> result<order-delivery-handle-v1, order-delivery-error-v1>;
+  do-order-poll: func(handle: order-delivery-handle-v1) -> order-delivery-poll-result-v1;
+  /// Called only after the allowed callback returns normally. The Host first
+  /// waits for its captured ordinary Cloud State barrier, then idempotently
+  /// writes the independent game-backend delivery mark.
+  do-order-finish: func(handle: order-delivery-handle-v1, deadline-ms: u32) -> result<_, order-delivery-error-v1>;
+}
+
+world cloud-state {
+  import cloud-state-api;
+}
+
+world cloud-tx {
+  import cloud-tx-api;
+}
+
+world order-delivery {
+  import order-delivery-api;
+}

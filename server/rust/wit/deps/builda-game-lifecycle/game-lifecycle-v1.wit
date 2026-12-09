@@ -1,0 +1,97 @@
+package builda:game-lifecycle@1.0.0;
+
+/// Minute-level game periodic handlers.
+/// Platform schedules rounds and dispatches events; Guest registers handlers and reports outcomes.
+/// The Host handles remote confirmation and recovery.
+interface game-lifecycle-api {
+  /// Confirmed minute cadences for this ABI. Hour/day scopes are rejected at sync.
+  enum period {
+    minute1,
+    minute2,
+    minute5,
+    minute10,
+  }
+
+  /// `latest` for refresh-style handlers; `each` for settlement catch-up.
+  enum catch-up-mode {
+    latest,
+    each,
+  }
+
+  enum handler-kind {
+    refresh,
+    settlement,
+  }
+
+  record registration {
+    period: period,
+    /// Author-declared stable key (UTF-8, max 128 bytes); not inferred from function names.
+    key: string,
+    catch-up: catch-up-mode,
+    kind: handler-kind,
+  }
+
+  enum sync-error {
+    capability-unavailable,
+    too-many-registrations,
+    invalid-key,
+    duplicate-registration,
+    unsupported-period,
+    catch-up-kind-mismatch,
+  }
+
+  /// Full registration snapshot for this Room generation.
+  /// SDK pushes after its create/restore load entry without re-running user on-create.
+  game-lifecycle-sync-registrations: func(registrations: list<registration>) -> result<_, sync-error>;
+
+  record dispatch-handle {
+    id: u64,
+  }
+
+  record dispatched-event {
+    handle: dispatch-handle,
+    period: period,
+    key: string,
+    kind: handler-kind,
+    /// Stable across retries for the same scheduled round.
+    event-id: string,
+    /// UTC Unix millis for the round boundary this dispatch represents.
+    scheduled-at-millis: s64,
+  }
+
+  record claim-batch {
+    events: list<dispatched-event>,
+  }
+
+  /// Pull bounded dispatches already assigned to this Room instance.
+  /// Host caps `limit` at 16. `limit` 0 returns an empty batch.
+  game-lifecycle-claim: func(limit: u32) -> claim-batch;
+
+  record failure-detail {
+    code: string,
+    reason: option<string>,
+  }
+
+  /// Handler result reported once per dispatch after async work settles.
+  variant handler-report {
+    success,
+    failed(failure-detail),
+  }
+
+  enum complete-error {
+    handle-unknown,
+    handle-expired,
+    already-completed,
+    capability-unavailable,
+  }
+
+  /// Host synchronously accepts the local report only. Remote confirm and outcome-unknown recovery are Host-internal.
+  game-lifecycle-complete: func(handle: dispatch-handle, report: handler-report) -> result<_, complete-error>;
+
+  /// Return a claimed dispatch the Guest will not run (for example runAsync capacity full).
+  game-lifecycle-release-dispatch: func(handle: dispatch-handle);
+}
+
+world game-lifecycle {
+  import game-lifecycle-api;
+}

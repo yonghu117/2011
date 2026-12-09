@@ -1,0 +1,507 @@
+package builda:game-data@2.0.0;
+
+/// Game Data component ABI. Guest supplies kind/ns/key and business bytes only.
+/// The Host binds game identity and the Cloud State credential. Handles are local,
+/// bound to one Room generation, and are not credentials.
+///
+/// Counter values, deltas, min, max, and sorted scores are canonical decimal
+/// strings. This interface has no s64 or f64 parameters.
+/// Public author error codes are the same names with underscores.
+interface game-data-api {
+  record operation-handle {
+    id: u64,
+  }
+
+  /// Local recovery material for one frozen write. Not migratable.
+  record recovery-handle {
+    id: u64,
+  }
+
+  enum sort-order {
+    ascending,
+    descending,
+  }
+
+  /// Closed result variant recorded by the Host for a recovery handle.
+  enum result-kind {
+    object-read,
+    object-batch,
+    object-write,
+    object-remove,
+    object-list-keys,
+    sorted-write,
+    sorted-score,
+    sorted-page,
+    sorted-rank,
+    sorted-count,
+    sorted-remove,
+    queue-enqueue,
+    queue-receive,
+    queue-ack,
+    counter-read,
+    counter-write,
+    counter-remove,
+    capabilities,
+  }
+
+  record object-get {
+    ns: string,
+    key: string,
+    /// Bypass cached reads, in-flight coalescing and added batching delay.
+    fresh: bool,
+  }
+
+  record object-get-many {
+    ns: string,
+    keys: list<string>,
+    /// One authoritative batch read; bypass cache and coalescing.
+    fresh: bool,
+  }
+
+  record object-write {
+    ns: string,
+    key: string,
+    /// Canonical UTF-8 JSON object.
+    value-json: list<u8>,
+    /// Absent: Host allocates `m1.<unix-ms>.<32 lowercase hex>`.
+    mutation-id: option<string>,
+  }
+
+  record object-compare-exchange {
+    ns: string,
+    key: string,
+    state-token: string,
+    value-json: list<u8>,
+    mutation-id: option<string>,
+  }
+
+  /// The author callback stays in the Guest. Host owns deadline and CAS attempts.
+  record object-update {
+    ns: string,
+    key: string,
+    /// Inclusive range 1..8.
+    max-attempts: u8,
+  }
+
+  record object-remove {
+    ns: string,
+    key: string,
+    mutation-id: option<string>,
+    expected-revision: option<string>,
+  }
+
+  record object-list-keys {
+    ns: string,
+    prefix: option<string>,
+    limit: option<u32>,
+    cursor: option<string>,
+  }
+
+  record sorted-set-score {
+    ns: string,
+    member-id: string,
+    /// Canonical decimal in ±(2^53-1).
+    score: string,
+    mutation-id: option<string>,
+  }
+
+  record sorted-get-score {
+    ns: string,
+    member-id: string,
+  }
+
+  record sorted-remove-member {
+    ns: string,
+    member-id: string,
+    mutation-id: option<string>,
+  }
+
+  record sorted-range {
+    ns: string,
+    order: option<sort-order>,
+    min-score: option<string>,
+    max-score: option<string>,
+    limit: option<u32>,
+    cursor: option<string>,
+  }
+
+  record sorted-rank {
+    ns: string,
+    member-id: string,
+    order: option<sort-order>,
+  }
+
+  record sorted-count {
+    ns: string,
+  }
+
+  record queue-enqueue {
+    ns: string,
+    payload-json: list<u8>,
+    mutation-id: option<string>,
+    message-ttl-ms: option<u64>,
+  }
+
+  record queue-receive {
+    ns: string,
+    mutation-id: option<string>,
+    limit: option<u32>,
+    visibility-timeout-ms: option<u64>,
+    wait-timeout-ms: option<u32>,
+  }
+
+  record queue-ack {
+    ns: string,
+    receipt: string,
+    mutation-id: option<string>,
+  }
+
+  record counter-get {
+    ns: string,
+    key: string,
+  }
+
+  record counter-add {
+    ns: string,
+    key: string,
+    /// Canonical signed decimal int64.
+    delta: string,
+    mutation-id: option<string>,
+    min: option<string>,
+    max: option<string>,
+  }
+
+  record counter-compare-exchange {
+    ns: string,
+    key: string,
+    state-token: string,
+    /// Canonical signed decimal int64.
+    value: string,
+    mutation-id: option<string>,
+  }
+
+  record counter-remove {
+    ns: string,
+    key: string,
+    mutation-id: option<string>,
+    expected-revision: option<string>,
+  }
+
+  variant typed-operation {
+    objects-get(object-get),
+    objects-get-many(object-get-many),
+    objects-create(object-write),
+    objects-set(object-write),
+    objects-compare-exchange(object-compare-exchange),
+    objects-update(object-update),
+    objects-remove(object-remove),
+    objects-list-keys(object-list-keys),
+    sorted-set-score(sorted-set-score),
+    sorted-get-score(sorted-get-score),
+    sorted-remove(sorted-remove-member),
+    sorted-range(sorted-range),
+    sorted-rank(sorted-rank),
+    sorted-count(sorted-count),
+    queue-enqueue(queue-enqueue),
+    queue-receive(queue-receive),
+    queue-ack(queue-ack),
+    counters-get(counter-get),
+    counters-add(counter-add),
+    counters-compare-exchange(counter-compare-exchange),
+    counters-remove(counter-remove),
+    capabilities,
+  }
+
+  record object-present {
+    value-json: list<u8>,
+    revision: string,
+    state-token: string,
+  }
+
+  record object-absent {
+    state-token: string,
+  }
+
+  variant object-found {
+    present(object-present),
+    absent(object-absent),
+  }
+
+  record batch-item-error {
+    code: game-data-error-code,
+    reason: option<string>,
+    request-id: string,
+  }
+
+  record object-batch-ok {
+    key: string,
+    found: object-found,
+  }
+
+  record object-batch-error {
+    key: string,
+    error: batch-item-error,
+  }
+
+  variant object-batch-item {
+    ok(object-batch-ok),
+    error(object-batch-error),
+  }
+
+  record write-result {
+    revision: string,
+    changed: bool,
+    replayed: bool,
+  }
+
+  record remove-result {
+    revision: string,
+    changed: bool,
+    replayed: bool,
+    removed: bool,
+  }
+
+  record list-keys-result {
+    keys: list<string>,
+    next-cursor: option<string>,
+  }
+
+  record sorted-flag {
+    changed: bool,
+    replayed: bool,
+  }
+
+  variant sorted-score-read {
+    /// Canonical decimal score.
+    found(string),
+    missing,
+  }
+
+  record sorted-remove-result {
+    removed: bool,
+    replayed: bool,
+  }
+
+  record sorted-member {
+    member-id: string,
+    score: string,
+  }
+
+  record sorted-page {
+    items: list<sorted-member>,
+    next-cursor: option<string>,
+  }
+
+  variant sorted-rank-read {
+    /// 1-based rank. Values above the JS safe integer are a structured error.
+    found(u64),
+    missing,
+  }
+
+  record sorted-count-result {
+    count: u64,
+  }
+
+  record queue-enqueue-result {
+    message-id: string,
+    expires-at-unix-ms: u64,
+    replayed: bool,
+  }
+
+  record queue-message {
+    message-id: string,
+    payload-json: list<u8>,
+    receipt: string,
+    visible-until-unix-ms: u64,
+    expires-at-unix-ms: u64,
+  }
+
+  record queue-receive-result {
+    messages: list<queue-message>,
+    replayed: bool,
+  }
+
+  record queue-ack-result {
+    replayed: bool,
+  }
+
+  record counter-present {
+    /// Canonical signed decimal int64.
+    value: string,
+    revision: string,
+    state-token: string,
+  }
+
+  record counter-absent {
+    state-token: string,
+  }
+
+  variant counter-read {
+    present(counter-present),
+    absent(counter-absent),
+  }
+
+  record counter-write-result {
+    revision: string,
+    changed: bool,
+    replayed: bool,
+    value: string,
+  }
+
+  record game-data-limits {
+    ns-max-bytes: u32,
+    key-max-bytes: u32,
+    member-max-bytes: u32,
+    object-json-max-bytes: u32,
+    object-max-depth: u32,
+    batch-read-max: u32,
+    batch-response-max-bytes: u32,
+    page-default: u32,
+    page-max: u32,
+    queue-message-json-max-bytes: u32,
+    receive-max: u32,
+    message-ttl-default-ms: u64,
+    message-ttl-max-ms: u64,
+    visibility-default-ms: u64,
+    visibility-max-ms: u64,
+    wait-timeout-max-ms: u32,
+    cursor-ttl-ms: u64,
+    idempotency-window-ms: u64,
+    transport-max-bytes: u32,
+  }
+
+  record capabilities-result {
+    api-major: u16,
+    capability-ids: list<string>,
+    limits: game-data-limits,
+  }
+
+  variant typed-result {
+    object-read(object-found),
+    object-batch(list<object-batch-item>),
+    object-write(write-result),
+    object-remove(remove-result),
+    object-list-keys(list-keys-result),
+    sorted-write(sorted-flag),
+    sorted-score(sorted-score-read),
+    sorted-remove(sorted-remove-result),
+    sorted-page(sorted-page),
+    sorted-rank(sorted-rank-read),
+    sorted-count(sorted-count-result),
+    queue-enqueue(queue-enqueue-result),
+    queue-receive(queue-receive-result),
+    queue-ack(queue-ack-result),
+    counter-read(counter-read),
+    counter-write(counter-write-result),
+    counter-remove(remove-result),
+    capabilities(capabilities-result),
+  }
+
+  enum game-data-error-code {
+    invalid-argument,
+    unauthorized,
+    forbidden,
+    conflict,
+    rate-limited,
+    capacity-exceeded,
+    stale-receipt,
+    invalid-cursor,
+    unsupported-capability,
+    unavailable,
+    outcome-unknown,
+    idempotency-mismatch,
+    idempotency-expired,
+    timeout,
+    cancelled,
+    operation-expired,
+    recovery-expired,
+    callback-failed,
+    busy,
+  }
+
+  record recovery-failure {
+    code: game-data-error-code,
+    reason: option<string>,
+  }
+
+  record game-data-error {
+    code: game-data-error-code,
+    request-id: string,
+    reason: option<string>,
+    mutation-id: option<string>,
+    retry-after-ms: option<u32>,
+    recovery: option<recovery-handle>,
+    recovery-error: option<recovery-failure>,
+    /// Result variant this failure belongs to. SDK rejects a mismatched resume.
+    result-kind: result-kind,
+  }
+
+  enum start-error {
+    not-ready,
+    too-many-handles,
+    invalid-deadline,
+    invalid-argument,
+    capacity-exceeded,
+    unsupported-capability,
+    busy,
+    callback-reentrancy,
+    /// Local recovery material expired or was released. The original write stays unknown.
+    recovery-expired,
+  }
+
+  record needs-transform {
+    read-generation: u64,
+    read: object-found,
+  }
+
+  variant update-proposal {
+    /// Canonical JSON object bytes from the Guest callback.
+    object(list<u8>),
+    /// Callback threw, returned a thenable, or returned a non-object. Do not CAS.
+    callback-abort,
+  }
+
+  enum propose-error {
+    stale-generation,
+    duplicate-generation,
+    invalid-proposal,
+    not-update,
+    handle-expired,
+    deadline-exceeded,
+  }
+
+  variant poll-result {
+    pending,
+    /// Update only. SDK projects this to authors as pending and submits a proposal.
+    needs-transform(needs-transform),
+    completed(typed-result),
+    failed(game-data-error),
+    expired,
+  }
+
+  /// Start one typed call. timeout-ms is the whole Host deadline, range 1..30000.
+  /// Writes reserve recovery before the first byte. This does not use Cloud flush.
+  game-data-start: func(request: typed-operation, timeout-ms: u32) -> result<operation-handle, start-error>;
+
+  /// Does not send a network attempt and does not extend the deadline.
+  game-data-poll: func(handle: operation-handle) -> poll-result;
+
+  /// Idempotent. Drops the retained result and admission. Does not roll back a sent write.
+  game-data-release: func(handle: operation-handle);
+
+  /// Replay the frozen write with the same id and parameters. Does not rerun an update callback.
+  /// A conflict result is terminal. A second in-flight resume returns busy.
+  game-data-resume: func(handle: recovery-handle, timeout-ms: u32) -> result<operation-handle, start-error>;
+
+  /// Drops local recovery material. Does not claim the remote write did not apply.
+  game-data-release-recovery: func(handle: recovery-handle);
+
+  /// Update driver only. Host rejects a stale or duplicate read-generation.
+  /// A confirmed conflict allocates a new mutation id and a new read-generation.
+  /// Unknown, timeout, and unavailable must not do that.
+  game-data-update-propose: func(handle: operation-handle, read-generation: u64, proposal: update-proposal) -> result<_, propose-error>;
+}
+
+world game-data {
+  import game-data-api;
+}

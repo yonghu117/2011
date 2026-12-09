@@ -1,0 +1,31 @@
+package builda:async-runtime@1.0.0;
+
+/// Language-neutral completion notifications for in-flight Room operations.
+/// Typed payloads stay on the source capability (for example game-data-poll).
+interface async-runtime-api {
+  record completion {
+    /// Capability source. `1` is Game Data; `2` is Game Lifecycle dispatches and confirm completions;
+    /// `3` signals that managed queue dispatches may be available. Queue readiness never enters
+    /// the Game Data ready queue; `4` is Player Data with its own handle space.
+    /// All sources share this bounded notification poll.
+    source: u32,
+    /// Source-specific operation handle.
+    operation-id: u64,
+  }
+
+  record completion-batch {
+    /// Host-local generation. Not assignment id or room id.
+    generation: u64,
+    /// Host merged queue overflow; Guest must bounded-rescan its pending slots.
+    rescan: bool,
+    events: list<completion>,
+  }
+
+  /// `limit` 0 observes `generation` only; does not consume events or clear `rescan`.
+  /// Host caps `limit` at 16.
+  async-runtime-poll: func(limit: u32) -> completion-batch;
+}
+
+world async-runtime {
+  import async-runtime-api;
+}
