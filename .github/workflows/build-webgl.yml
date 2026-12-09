@@ -21,43 +21,10 @@ jobs:
           restore-keys: |
             Library-${{ runner.os }}-webgl-
 
-      - name: Activate Unity Personal (generate .ulf)
-        id: activate
-        uses: game-ci/unity-activate@v2
-        env:
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        with:
-          unityVersion: 2022.3.52f1
-
-      - name: Locate generated .ulf license
-        id: license
-        run: |
-          echo "== 搜索 .ulf =="
-          find / -name "*.ulf" 2>/dev/null | head -20 || true
-          LIC=""
-          for p in \
-            "/home/runner/work/_temp/_github_home/.local/share/unity3d/Unity/Unity_lic.ulf" \
-            "/home/runner/.local/share/unity3d/Unity/Unity_lic.ulf" \
-            "/root/.local/share/unity3d/Unity/Unity_lic.ulf"; do
-            if [ -f "$p" ]; then LIC="$p"; break; fi
-          done
-          if [ -z "$LIC" ]; then LIC=$(find / -name "*.ulf" 2>/dev/null | head -1); fi
-          echo "found=$LIC"
-          if [ -n "$LIC" ]; then
-            echo "LICENSE<<LIC_EOF" >> "$GITHUB_OUTPUT"
-            cat "$LIC" >> "$GITHUB_OUTPUT"
-            echo "LIC_EOF" >> "$GITHUB_OUTPUT"
-            echo "::notice::.ulf 已生成并读取"
-          else
-            echo "::warning::未生成 .ulf，回退使用 UNITY_LICENSE secret"
-            echo "LICENSE=${{ secrets.UNITY_LICENSE }}" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Build WebGL (Builda template)
         uses: game-ci/unity-builder@v4
         with:
-          UNITY_LICENSE: ${{ steps.license.outputs.LICENSE || secrets.UNITY_LICENSE }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           unityVersion: 2022.3.52f1
           targetPlatform: WebGL
           buildMethod: Jupiter2011.Editor.BuildaBuild.BuildWebGLHeadless
