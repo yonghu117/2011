@@ -1,8 +1,5 @@
 name: Build WebGL (Unity)
 
-# Builds the《2011 木星事件：黑匣子》Unity WebGL bundle with the Builda template and
-# zips it (index.html at zip root) so it is ready for `builda publish`.
-
 on:
   workflow_dispatch:
   push:
@@ -15,53 +12,56 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          lfs: true
 
-      # Optional but recommended: cache the Library folder for faster rebuilds.
       - name: Cache Library
         uses: actions/cache@v4
         with:
           path: Library
-          key: Library-${{ runner.os }}-webgl-${{ hashFiles('Packages/manifest.json', 'Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt') }}
+          key: Library-${{ runner.os }}-webgl-${{ hashFiles('Packages/manifest.json','ProjectSettings/ProjectVersion.txt') }}
           restore-keys: |
             Library-${{ runner.os }}-webgl-
 
-      - name: Check Unity secrets
+      - name: Activate Unity Personal (generate .ulf)
+        id: activate
+        uses: game-ci/unity-activate@v2
         env:
-          E: ${{ secrets.UNITY_EMAIL }}
-          P: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: 2022.3.52f1
+
+      - name: Locate generated .ulf license
+        id: license
         run: |
-          if [ -z "$E" ]; then
-            echo "❌ UNITY_EMAIL 未读到 —— 请确认仓库 Secrets 里名字是 UNITY_EMAIL（全大写，一字不差）"
-            exit 1
+          echo "== 搜索 .ulf =="
+          find / -name "*.ulf" 2>/dev/null | head -20 || true
+          LIC=""
+          for p in \
+            "/home/runner/work/_temp/_github_home/.local/share/unity3d/Unity/Unity_lic.ulf" \
+            "/home/runner/.local/share/unity3d/Unity/Unity_lic.ulf" \
+            "/root/.local/share/unity3d/Unity/Unity_lic.ulf"; do
+            if [ -f "$p" ]; then LIC="$p"; break; fi
+          done
+          if [ -z "$LIC" ]; then LIC=$(find / -name "*.ulf" 2>/dev/null | head -1); fi
+          echo "found=$LIC"
+          if [ -n "$LIC" ]; then
+            echo "LICENSE<<LIC_EOF" >> "$GITHUB_OUTPUT"
+            cat "$LIC" >> "$GITHUB_OUTPUT"
+            echo "LIC_EOF" >> "$GITHUB_OUTPUT"
+            echo "::notice::.ulf 已生成并读取"
           else
-            echo "✅ UNITY_EMAIL 已读到（长度 ${#E}）"
-          fi
-          if [ -z "$P" ]; then
-            echo "❌ UNITY_PASSWORD 未读到 —— 请确认仓库 Secrets 里名字是 UNITY_PASSWORD（全大写）"
-            exit 1
-          else
-            echo "✅ UNITY_PASSWORD 已读到（长度 ${#P}）"
+            echo "::warning::未生成 .ulf，回退使用 UNITY_LICENSE secret"
+            echo "LICENSE=${{ secrets.UNITY_LICENSE }}" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Build WebGL (Builda template)
         uses: game-ci/unity-builder@v4
-        env:
-          # Free Unity Personal license: use email + password (recommended for personal projects).
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-          # Alternatively use a license file: UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
         with:
+          UNITY_LICENSE: ${{ steps.license.outputs.LICENSE || secrets.UNITY_LICENSE }}
           unityVersion: 2022.3.52f1
           targetPlatform: WebGL
           buildMethod: Jupiter2011.Editor.BuildaBuild.BuildWebGLHeadless
           allowDirtyBuild: true
-
-      - name: List build output
-        run: |
-          ls -R builds || true
-          ls -la builds/jupiter-2011-webgl.zip || echo "ZIP MISSING"
 
       - name: Upload WebGL zip artifact
         uses: actions/upload-artifact@v4
